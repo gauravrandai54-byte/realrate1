@@ -352,31 +352,29 @@ function Index() {
     <main className="min-h-screen px-4 py-6 sm:px-6 sm:py-10">
       <div className="mx-auto max-w-6xl">
         <header className="mb-6 flex flex-col gap-3 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="text-3xl font-black tracking-tight sm:text-5xl">
-              <span className="neon-cyan">Pulse</span>
-              <span className="neon-magenta">Rates</span>
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Real-time fiat, crypto & commodity prices with verified 24h ranges.
-            </p>
+          <div className="flex items-center gap-3">
+            <img
+              src={logo}
+              alt="RealRate logo"
+              className="h-12 w-12 rounded-xl shadow-[0_0_24px_oklch(0.85_0.18_200/0.45)] sm:h-14 sm:w-14"
+              width={56}
+              height={56}
+            />
+            <div>
+              <h1 className="text-3xl font-black tracking-tight sm:text-5xl">
+                <span className="neon-cyan">Real</span>
+                <span className="neon-magenta">Rate</span>
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Live prices for fiat, crypto & commodities.
+              </p>
+            </div>
           </div>
           <div className="text-right text-xs text-muted-foreground">
             {lastUpdate ? <>Updated {lastUpdate.toLocaleTimeString()}</> : <>Loading…</>}
             {error && <div className="neon-red mt-1">⚠ {error}</div>}
           </div>
         </header>
-
-        {/* Trust strip */}
-        <div className="glass-card mb-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-4 py-2 text-[11px] text-muted-foreground sm:gap-x-6">
-          <span className="flex items-center gap-1.5">🔒 <span>HTTPS-only feeds</span></span>
-          <span className="hidden sm:inline">·</span>
-          <span>📡 Frankfurter · Binance · Gold-API</span>
-          <span className="hidden sm:inline">·</span>
-          <span>🏛️ ECB & LBMA reference rates</span>
-          <span className="hidden sm:inline">·</span>
-          <span>🚫 No tracking · No account</span>
-        </div>
 
         <div className="glass-card mb-6 flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:gap-4 sm:p-4">
           <div className="flex w-full gap-2 overflow-x-auto sm:w-auto">
@@ -396,8 +394,11 @@ function Index() {
           </div>
           <input
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => setSearch(sanitize(e.target.value))}
             placeholder={`Search ${tab}…`}
+            maxLength={64}
+            autoComplete="off"
+            spellCheck={false}
             className="w-full flex-1 rounded-full border border-white/10 bg-black/30 px-4 py-2 text-sm outline-none transition focus:border-[color:var(--neon-cyan)] focus:ring-2 focus:ring-[color:var(--neon-cyan)]/30"
           />
         </div>
