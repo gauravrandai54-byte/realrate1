@@ -265,7 +265,7 @@ function Index() {
           rangeLabel,
         };
       });
-      setFiat(rows);
+      setFiat((prev) => mergeRows(prev, rows));
     }
 
     // CRYPTO — Binance 24hr ticker (real high/low/avg)
@@ -302,7 +302,7 @@ function Index() {
           rangeLabel: "24h",
         } as Row;
       }).filter(Boolean) as Row[];
-      setCrypto(rows);
+      setCrypto((prev) => mergeRows(prev, rows));
     }
 
     // COMMODITIES — Gold-API gives spot only; build session high/low + clearly label
@@ -345,7 +345,7 @@ function Index() {
         rangeLabel: "session",
       });
     }
-    if (cRows.length) setCommodities(cRows);
+    if (cRows.length) setCommodities((prev) => mergeRows(prev, cRows));
 
     if (anyOk) {
       setError(null);
