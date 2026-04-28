@@ -401,9 +401,28 @@ function Index() {
               </p>
             </div>
           </div>
-          <div className="text-right text-xs text-muted-foreground">
-            {lastUpdate ? <>Updated {lastUpdate.toLocaleTimeString()}</> : <>Loading…</>}
-            {error && <div className="neon-red mt-1">⚠ {error}</div>}
+          <div className="flex flex-col items-end gap-1.5 text-xs text-muted-foreground">
+            <div className="flex items-center gap-2">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[color:var(--neon-green)] opacity-75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-[color:var(--neon-green)]" />
+              </span>
+              <span>
+                {lastUpdate ? (
+                  <>Updated {lastUpdate.toLocaleTimeString()}</>
+                ) : (
+                  <>Connecting…</>
+                )}
+              </span>
+              <span className="tabular-nums text-foreground/50">· next in {countdown}s</span>
+            </div>
+            <div className="h-0.5 w-32 overflow-hidden rounded-full bg-white/10">
+              <div
+                className="h-full bg-gradient-to-r from-[color:var(--neon-cyan)] to-[color:var(--neon-magenta)] transition-[width] duration-1000 ease-linear"
+                style={{ width: `${(countdown / (REFRESH_MS / 1000)) * 100}%` }}
+              />
+            </div>
+            {error && <div className="neon-red">⚠ {error}</div>}
           </div>
         </header>
 
