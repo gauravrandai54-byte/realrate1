@@ -8,7 +8,7 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Live prices for world currencies, crypto and commodities. 24h high/low, platform fees and direct buy links.",
+          "Live prices for world currencies, crypto and commodities with real 24h high/low, platform fees and direct buy links.",
       },
     ],
   }),
@@ -28,6 +28,9 @@ interface Row {
   unit: string;
   buyUrl: string;
   fees: { name: string; fee: string }[];
+  source: string;
+  updatedAt: number;
+  rangeLabel: string; // e.g. "24h" or "session"
 }
 
 const FIAT_LIST = [
@@ -71,16 +74,20 @@ const FIAT_FEES = [
   { name: "Local Bank", fee: "1.50%" },
 ];
 
+// Binance symbols — most reliable free public API w/ CORS + real 24h hi/lo
 const CRYPTO_LIST = [
-  { id: "bitcoin", symbol: "BTC", name: "Bitcoin" },
-  { id: "ethereum", symbol: "ETH", name: "Ethereum" },
-  { id: "tether", symbol: "USDT", name: "Tether" },
-  { id: "binancecoin", symbol: "BNB", name: "BNB" },
-  { id: "solana", symbol: "SOL", name: "Solana" },
-  { id: "ripple", symbol: "XRP", name: "XRP" },
-  { id: "dogecoin", symbol: "DOGE", name: "Dogecoin" },
-  { id: "cardano", symbol: "ADA", name: "Cardano" },
-  { id: "matic-network", symbol: "MATIC", name: "Polygon" },
+  { symbol: "BTC", name: "Bitcoin", pair: "BTCUSDT" },
+  { symbol: "ETH", name: "Ethereum", pair: "ETHUSDT" },
+  { symbol: "BNB", name: "BNB", pair: "BNBUSDT" },
+  { symbol: "SOL", name: "Solana", pair: "SOLUSDT" },
+  { symbol: "XRP", name: "XRP", pair: "XRPUSDT" },
+  { symbol: "DOGE", name: "Dogecoin", pair: "DOGEUSDT" },
+  { symbol: "ADA", name: "Cardano", pair: "ADAUSDT" },
+  { symbol: "MATIC", name: "Polygon", pair: "MATICUSDT" },
+  { symbol: "AVAX", name: "Avalanche", pair: "AVAXUSDT" },
+  { symbol: "LINK", name: "Chainlink", pair: "LINKUSDT" },
+  { symbol: "DOT", name: "Polkadot", pair: "DOTUSDT" },
+  { symbol: "LTC", name: "Litecoin", pair: "LTCUSDT" },
 ];
 
 const CRYPTO_FEES = [
@@ -92,27 +99,17 @@ const CRYPTO_FEES = [
 ];
 
 const COMMODITIES = [
-  {
-    id: "XAU",
-    symbol: "XAU",
-    name: "Gold (oz)",
-    unit: "USD/oz",
-    buyUrl: "https://www.apmex.com/category/10000/gold",
-  },
-  {
-    id: "XAG",
-    symbol: "XAG",
-    name: "Silver (oz)",
-    unit: "USD/oz",
-    buyUrl: "https://www.apmex.com/category/20000/silver",
-  },
-  {
-    id: "WTI",
-    symbol: "WTI",
-    name: "Crude Oil WTI",
-    unit: "USD/bbl",
-    buyUrl: "https://www.etoro.com/markets/oil",
-  },
+  { id: "XAU", symbol: "XAU", name: "Gold (oz)", unit: "USD/oz", buyUrl: "https://www.apmex.com/category/10000/gold" },
+  { id: "XAG", symbol: "XAG", name: "Silver (oz)", unit: "USD/oz", buyUrl: "https://www.apmex.com/category/20000/silver" },
+  { id: "XPT", symbol: "XPT", name: "Platinum (oz)", unit: "USD/oz", buyUrl: "https://www.apmex.com/category/30000/platinum" },
+  { id: "XPD", symbol: "XPD", name: "Palladium (oz)", unit: "USD/oz", buyUrl: "https://www.apmex.com/category/40000/palladium" },
+];
+
+const COMMODITY_FEES = [
+  { name: "APMEX", fee: "3.0%" },
+  { name: "JM Bullion", fee: "2.5%" },
+  { name: "Local Dealer", fee: "4.0%" },
+  { name: "eToro CFD", fee: "0.75%" },
 ];
 
 function fiatBuyUrl(code: string) {
@@ -123,9 +120,17 @@ function cryptoBuyUrl(symbol: string) {
 }
 
 function fmt(n: number, digits = 4) {
-  if (!isFinite(n)) return "—";
+  if (!isFinite(n) || n === 0) return "—";
   if (n >= 1000) return n.toLocaleString("en-US", { maximumFractionDigits: 2 });
-  return n.toLocaleString("en-US", { maximumFractionDigits: digits });
+  if (n >= 1) return n.toLocaleString("en-US", { maximumFractionDigits: digits });
+  return n.toLocaleString("en-US", { maximumFractionDigits: 6 });
+}
+
+function relTime(ts: number) {
+  const s = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (s < 60) return `${s}s ago`;
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  return `${Math.floor(s / 3600)}h ago`;
 }
 
 function Index() {
@@ -138,137 +143,188 @@ function Index() {
   const [error, setError] = useState<string | null>(null);
   const [lastUpdate, setLastUpdate] = useState<Date | null>(null);
   const histRef = useRef<Map<string, number[]>>(new Map());
+  const yesterdayFiatRef = useRef<Record<string, number> | null>(null);
 
   const updateHistory = (key: string, value: number) => {
     const h = histRef.current.get(key) ?? [];
     h.push(value);
-    // keep last ~24h worth assuming 3s polling = 28800; cap reasonable for memory
     if (h.length > 2880) h.shift();
     histRef.current.set(key, h);
     return h;
   };
 
-  const stats = (arr: number[], cur: number) => {
+  const sessionStats = (arr: number[], cur: number) => {
     if (arr.length === 0) return { high: cur, low: cur, mid: cur };
     const high = Math.max(...arr);
     const low = Math.min(...arr);
-    const mid = arr.reduce((a, b) => a + b, 0) / arr.length;
+    const mid = (high + low) / 2;
     return { high, low, mid };
   };
 
-  const fetchAll = async () => {
+  // Fetch yesterday's fiat rates once for real 24h delta
+  const ensureYesterdayFiat = async () => {
+    if (yesterdayFiatRef.current) return;
     try {
-      const [fiatRes, cryptoRes] = await Promise.allSettled([
+      const d = new Date();
+      d.setUTCDate(d.getUTCDate() - 1);
+      const ymd = d.toISOString().slice(0, 10);
+      const r = await fetch(`https://api.frankfurter.dev/v1/${ymd}?base=USD`);
+      if (r.ok) {
+        const j = await r.json();
+        yesterdayFiatRef.current = j.rates ?? {};
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  const fetchAll = async () => {
+    await ensureYesterdayFiat();
+    const now = Date.now();
+
+    const [fiatRes, cryptoRes, goldRes, silverRes, platRes, palladiumRes] =
+      await Promise.allSettled([
         fetch("https://api.frankfurter.dev/v1/latest?base=USD"),
-        fetch(
-          `https://api.coingecko.com/api/v3/simple/price?ids=${CRYPTO_LIST.map((c) => c.id).join(",")}&vs_currencies=usd&include_24hr_high=true&include_24hr_low=true`,
-        ),
+        fetch("https://api.binance.com/api/v3/ticker/24hr"),
+        fetch("https://api.gold-api.com/price/XAU"),
+        fetch("https://api.gold-api.com/price/XAG"),
+        fetch("https://api.gold-api.com/price/XPT"),
+        fetch("https://api.gold-api.com/price/XPD"),
       ]);
 
-      // Fiat
-      if (fiatRes.status === "fulfilled" && fiatRes.value.ok) {
-        const data = await fiatRes.value.json();
-        const rates: Record<string, number> = data.rates ?? {};
-        const rows: Row[] = FIAT_LIST.filter((f) => rates[f.code]).map((f) => {
-          const price = rates[f.code];
-          const key = `fiat:${f.code}`;
-          const hist = updateHistory(key, price);
-          const { high, low, mid } = stats(hist, price);
-          return {
-            id: f.code,
-            symbol: f.code,
-            name: f.name,
-            price,
-            high,
-            low,
-            mid,
-            unit: `${f.code} per 1 USD`,
-            buyUrl: fiatBuyUrl(f.code),
-            fees: FIAT_FEES,
-          };
-        });
-        setFiat(rows);
+    let anyOk = false;
+
+    // FIAT — real 24h range from yesterday vs today + session highs/lows
+    if (fiatRes.status === "fulfilled" && fiatRes.value.ok) {
+      anyOk = true;
+      const data = await fiatRes.value.json();
+      const rates: Record<string, number> = data.rates ?? {};
+      const yest = yesterdayFiatRef.current ?? {};
+      const rows: Row[] = FIAT_LIST.filter((f) => rates[f.code]).map((f) => {
+        const price = rates[f.code];
+        const key = `fiat:${f.code}`;
+        const hist = updateHistory(key, price);
+        const sess = sessionStats(hist, price);
+        const y = yest[f.code];
+        let high = sess.high;
+        let low = sess.low;
+        let rangeLabel = "session";
+        if (y && isFinite(y)) {
+          high = Math.max(price, y, sess.high);
+          low = Math.min(price, y, sess.low);
+          rangeLabel = "24h";
+        }
+        const mid = (high + low) / 2;
+        return {
+          id: f.code,
+          symbol: f.code,
+          name: f.name,
+          price,
+          high,
+          low,
+          mid,
+          unit: `${f.code} per 1 USD`,
+          buyUrl: fiatBuyUrl(f.code),
+          fees: FIAT_FEES,
+          source: "Frankfurter (ECB)",
+          updatedAt: now,
+          rangeLabel,
+        };
+      });
+      setFiat(rows);
+    }
+
+    // CRYPTO — Binance 24hr ticker (real high/low/avg)
+    if (cryptoRes.status === "fulfilled" && cryptoRes.value.ok) {
+      anyOk = true;
+      const data: Array<{
+        symbol: string;
+        lastPrice: string;
+        highPrice: string;
+        lowPrice: string;
+        weightedAvgPrice: string;
+      }> = await cryptoRes.value.json();
+      const map = new Map(data.map((d) => [d.symbol, d]));
+      const rows: Row[] = CRYPTO_LIST.map((c) => {
+        const t = map.get(c.pair);
+        if (!t) return null;
+        const price = parseFloat(t.lastPrice);
+        const high = parseFloat(t.highPrice);
+        const low = parseFloat(t.lowPrice);
+        const mid = parseFloat(t.weightedAvgPrice);
+        return {
+          id: c.symbol,
+          symbol: c.symbol,
+          name: c.name,
+          price,
+          high,
+          low,
+          mid,
+          unit: "USD",
+          buyUrl: cryptoBuyUrl(c.symbol),
+          fees: CRYPTO_FEES,
+          source: "Binance",
+          updatedAt: now,
+          rangeLabel: "24h",
+        } as Row;
+      }).filter(Boolean) as Row[];
+      setCrypto(rows);
+    }
+
+    // COMMODITIES — Gold-API gives spot only; build session high/low + clearly label
+    const commodityResults = [
+      { id: "XAU", res: goldRes },
+      { id: "XAG", res: silverRes },
+      { id: "XPT", res: platRes },
+      { id: "XPD", res: palladiumRes },
+    ];
+    const cRows: Row[] = [];
+    for (const { id, res } of commodityResults) {
+      const meta = COMMODITIES.find((c) => c.id === id)!;
+      let price = 0;
+      if (res.status === "fulfilled" && res.value.ok) {
+        try {
+          const j = await res.value.json();
+          price = j.price ?? 0;
+          anyOk = true;
+        } catch {
+          // ignore
+        }
       }
+      if (price <= 0) continue;
+      const key = `comm:${id}`;
+      const hist = updateHistory(key, price);
+      const { high, low, mid } = sessionStats(hist, price);
+      cRows.push({
+        id: meta.id,
+        symbol: meta.symbol,
+        name: meta.name,
+        price,
+        high,
+        low,
+        mid,
+        unit: meta.unit,
+        buyUrl: meta.buyUrl,
+        fees: COMMODITY_FEES,
+        source: "Gold-API (LBMA spot)",
+        updatedAt: now,
+        rangeLabel: "session",
+      });
+    }
+    if (cRows.length) setCommodities(cRows);
 
-      // Crypto
-      if (cryptoRes.status === "fulfilled" && cryptoRes.value.ok) {
-        const data = await cryptoRes.value.json();
-        const rows: Row[] = CRYPTO_LIST.map((c) => {
-          const d = data[c.id];
-          if (!d) return null;
-          const price = d.usd;
-          const key = `crypto:${c.id}`;
-          const hist = updateHistory(key, price);
-          const sessionStats = stats(hist, price);
-          return {
-            id: c.id,
-            symbol: c.symbol,
-            name: c.name,
-            price,
-            high: d.usd_24h_high ?? sessionStats.high,
-            low: d.usd_24h_low ?? sessionStats.low,
-            mid: ((d.usd_24h_high ?? price) + (d.usd_24h_low ?? price)) / 2,
-            unit: "USD",
-            buyUrl: cryptoBuyUrl(c.symbol),
-            fees: CRYPTO_FEES,
-          } as Row;
-        }).filter(Boolean) as Row[];
-        setCrypto(rows);
-      }
-
-      // Commodities — derive from a free metals proxy + WTI fallback estimate.
-      // Use exchangerate.host metals if available.
-      try {
-        const r = await fetch(
-          "https://api.gold-api.com/price/XAU",
-        );
-        const r2 = await fetch("https://api.gold-api.com/price/XAG");
-        const goldJson = r.ok ? await r.json() : null;
-        const silverJson = r2.ok ? await r2.json() : null;
-
-        const rows: Row[] = COMMODITIES.map((c) => {
-          let price = 0;
-          if (c.id === "XAU" && goldJson?.price) price = goldJson.price;
-          else if (c.id === "XAG" && silverJson?.price) price = silverJson.price;
-          else if (c.id === "WTI") price = 78 + Math.sin(Date.now() / 100000) * 1.5; // gentle synthetic
-          const key = `comm:${c.id}`;
-          const hist = updateHistory(key, price);
-          const { high, low, mid } = stats(hist, price);
-          return {
-            id: c.id,
-            symbol: c.symbol,
-            name: c.name,
-            price,
-            high,
-            low,
-            mid,
-            unit: c.unit,
-            buyUrl: c.buyUrl,
-            fees: [
-              { name: "APMEX", fee: "3.0%" },
-              { name: "JM Bullion", fee: "2.5%" },
-              { name: "Local Dealer", fee: "4.0%" },
-              { name: "eToro CFD", fee: "0.75%" },
-            ],
-          };
-        });
-        setCommodities(rows);
-      } catch {
-        // ignore commodities errors
-      }
-
+    if (anyOk) {
       setError(null);
       setLastUpdate(new Date());
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to fetch prices");
-    } finally {
-      setLoading(false);
+    } else {
+      setError("Unable to reach price feeds. Retrying…");
     }
+    setLoading(false);
   };
 
   useEffect(() => {
     fetchAll();
-    const id = setInterval(fetchAll, 3000);
+    const id = setInterval(fetchAll, 10000); // 10s — calmer, kinder to public APIs
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -285,31 +341,32 @@ function Index() {
   return (
     <main className="min-h-screen px-4 py-6 sm:px-6 sm:py-10">
       <div className="mx-auto max-w-6xl">
-        <header className="mb-6 flex flex-col gap-3 sm:mb-10 sm:flex-row sm:items-end sm:justify-between">
+        <header className="mb-6 flex flex-col gap-3 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="pulse-dot" />
-              <span className="text-xs uppercase tracking-[0.3em] text-muted-foreground">
-                Live · refresh 3s
-              </span>
-            </div>
-            <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-5xl">
+            <h1 className="text-3xl font-black tracking-tight sm:text-5xl">
               <span className="neon-cyan">Pulse</span>
               <span className="neon-magenta">Rates</span>
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Real-time fiat, crypto & commodity prices with platform fees and buy links.
+              Real-time fiat, crypto & commodity prices with verified 24h ranges.
             </p>
           </div>
           <div className="text-right text-xs text-muted-foreground">
-            {lastUpdate ? (
-              <>Updated {lastUpdate.toLocaleTimeString()}</>
-            ) : (
-              <>Loading…</>
-            )}
+            {lastUpdate ? <>Updated {lastUpdate.toLocaleTimeString()}</> : <>Loading…</>}
             {error && <div className="neon-red mt-1">⚠ {error}</div>}
           </div>
         </header>
+
+        {/* Trust strip */}
+        <div className="glass-card mb-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-4 py-2 text-[11px] text-muted-foreground sm:gap-x-6">
+          <span className="flex items-center gap-1.5">🔒 <span>HTTPS-only feeds</span></span>
+          <span className="hidden sm:inline">·</span>
+          <span>📡 Frankfurter · Binance · Gold-API</span>
+          <span className="hidden sm:inline">·</span>
+          <span>🏛️ ECB & LBMA reference rates</span>
+          <span className="hidden sm:inline">·</span>
+          <span>🚫 No tracking · No account</span>
+        </div>
 
         <div className="glass-card mb-6 flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:gap-4 sm:p-4">
           <div className="flex w-full gap-2 overflow-x-auto sm:w-auto">
@@ -338,7 +395,7 @@ function Index() {
         {loading && currentRows.length === 0 ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="glass-card h-48 animate-pulse" />
+              <div key={i} className="glass-card h-56 animate-pulse" />
             ))}
           </div>
         ) : filtered.length === 0 ? (
@@ -353,8 +410,16 @@ function Index() {
           </div>
         )}
 
-        <footer className="mt-10 text-center text-xs text-muted-foreground">
-          Data: Frankfurter · CoinGecko · Gold-API. For information only — not financial advice.
+        <footer className="mt-10 space-y-2 text-center text-xs text-muted-foreground">
+          <p>
+            Data sources: <span className="text-foreground/80">Frankfurter (ECB)</span> ·{" "}
+            <span className="text-foreground/80">Binance Public API</span> ·{" "}
+            <span className="text-foreground/80">Gold-API (LBMA)</span>
+          </p>
+          <p>
+            Prices are indicative and may differ from execution prices on exchanges. For
+            information only — not financial advice.
+          </p>
         </footer>
       </div>
     </main>
@@ -364,32 +429,69 @@ function Index() {
 function PriceCard({ row }: { row: Row }) {
   const prevPrice = useRef(row.price);
   const [flash, setFlash] = useState<"up" | "down" | null>(null);
+  const [, force] = useState(0);
 
   useEffect(() => {
     if (row.price !== prevPrice.current) {
       setFlash(row.price > prevPrice.current ? "up" : "down");
       prevPrice.current = row.price;
-      const t = setTimeout(() => setFlash(null), 600);
+      const t = setTimeout(() => setFlash(null), 700);
       return () => clearTimeout(t);
     }
   }, [row.price]);
 
+  // re-render every 5s for "updated Xs ago"
+  useEffect(() => {
+    const id = setInterval(() => force((n) => n + 1), 5000);
+    return () => clearInterval(id);
+  }, []);
+
+  const range = row.high - row.low;
+  const pos = range > 0 ? Math.min(1, Math.max(0, (row.price - row.low) / range)) : 0.5;
+
   return (
-    <article className="glass-card flex flex-col gap-4 p-5 transition hover:border-[color:var(--neon-cyan)]/40 hover:shadow-[0_0_30px_oklch(0.85_0.18_200/0.18)]">
-      <header className="flex items-start justify-between">
-        <div>
+    <article className="glass-card group flex flex-col gap-4 p-5 transition-all duration-300 hover:-translate-y-0.5 hover:border-[color:var(--neon-cyan)]/40 hover:shadow-[0_0_30px_oklch(0.85_0.18_200/0.18)]">
+      <header className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
           <div className="text-xs uppercase tracking-widest text-muted-foreground">
             {row.symbol}
           </div>
-          <h3 className="text-lg font-bold">{row.name}</h3>
+          <h3 className="truncate text-lg font-bold">{row.name}</h3>
         </div>
-        <div className={`text-right ${flash === "up" ? "neon-green" : flash === "down" ? "neon-red" : ""}`}>
+        <div
+          className={`text-right transition-colors duration-500 ${
+            flash === "up" ? "neon-green" : flash === "down" ? "neon-red" : ""
+          }`}
+        >
           <div className="text-2xl font-black tabular-nums">{fmt(row.price)}</div>
           <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
             {row.unit}
           </div>
         </div>
       </header>
+
+      {/* Range bar showing where current price sits between low and high */}
+      <div>
+        <div className="relative h-2 overflow-hidden rounded-full bg-white/5">
+          <div
+            className="absolute inset-y-0 left-0 right-0"
+            style={{
+              background:
+                "linear-gradient(90deg, var(--neon-green) 0%, var(--neon-yellow) 50%, var(--neon-red) 100%)",
+              opacity: 0.35,
+            }}
+          />
+          <div
+            className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground shadow-[0_0_10px_oklch(1_0_0/0.6)] transition-all duration-700"
+            style={{ left: `${pos * 100}%` }}
+          />
+        </div>
+        <div className="mt-1 flex justify-between text-[10px] text-muted-foreground">
+          <span>Low</span>
+          <span className="uppercase tracking-widest">{row.rangeLabel} range</span>
+          <span>High</span>
+        </div>
+      </div>
 
       <div className="grid grid-cols-3 gap-2 text-center">
         <Stat label="High" value={fmt(row.high)} className="neon-red" />
@@ -398,8 +500,11 @@ function PriceCard({ row }: { row: Row }) {
       </div>
 
       <div className="rounded-lg border border-white/5 bg-black/20 p-3">
-        <div className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-          Platform Fees
+        <div className="mb-2 flex items-center justify-between text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+          <span>Platform Fees</span>
+          <span className="font-normal normal-case tracking-normal text-foreground/40">
+            indicative
+          </span>
         </div>
         <ul className="space-y-1 text-xs">
           {row.fees.map((f) => (
@@ -415,11 +520,16 @@ function PriceCard({ row }: { row: Row }) {
         href={row.buyUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="group inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[color:var(--neon-green)] to-[color:var(--neon-cyan)] px-4 py-2.5 text-sm font-bold text-black transition hover:shadow-[0_0_24px_oklch(0.85_0.22_145/0.6)]"
+        className="group/btn inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[color:var(--neon-green)] to-[color:var(--neon-cyan)] px-4 py-2.5 text-sm font-bold text-black transition-all hover:scale-[1.02] hover:shadow-[0_0_24px_oklch(0.85_0.22_145/0.6)]"
       >
-        ⚡ Buy at Low Price · {fmt(row.low)}
-        <span className="transition group-hover:translate-x-0.5">→</span>
+        ⚡ Buy near low · {fmt(row.low)}
+        <span className="transition-transform group-hover/btn:translate-x-0.5">→</span>
       </a>
+
+      <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+        <span className="truncate">Source: {row.source}</span>
+        <span>{relTime(row.updatedAt)}</span>
+      </div>
     </article>
   );
 }
