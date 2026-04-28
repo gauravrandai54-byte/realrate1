@@ -1,19 +1,29 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
+import logo from "@/assets/realrate-logo.png";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "PulseRates — Real-Time Fiat, Crypto & Commodity Prices" },
+      { title: "RealRate — Real-Time Fiat, Crypto & Commodity Prices" },
       {
         name: "description",
         content:
-          "Live prices for world currencies, crypto and commodities with real 24h high/low, platform fees and direct buy links.",
+          "Live prices for world currencies, crypto and commodities with verified high/low, platform fees and direct buy links.",
       },
+      // Security: clickjacking + content-sniffing + referrer hardening
+      { httpEquiv: "Content-Security-Policy", content: "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://api.frankfurter.dev https://api.binance.com https://api.gold-api.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" },
+      { httpEquiv: "X-Content-Type-Options", content: "nosniff" },
+      { name: "referrer", content: "strict-origin-when-cross-origin" },
     ],
   }),
   component: Index,
 });
+
+// Sanitize any string before rendering / using in URLs to block XSS / open-redirect attempts
+function sanitize(input: string): string {
+  return input.replace(/[<>"'`\\]/g, "").slice(0, 64);
+}
 
 type Tab = "fiat" | "crypto" | "commodities";
 
