@@ -350,6 +350,7 @@ function Index() {
     if (anyOk) {
       setError(null);
       setLastUpdate(new Date());
+      setCountdown(REFRESH_MS / 1000);
     } else {
       setError("Unable to reach price feeds. Retrying…");
     }
@@ -358,8 +359,14 @@ function Index() {
 
   useEffect(() => {
     fetchAll();
-    const id = setInterval(fetchAll, 10000); // 10s — calmer, kinder to public APIs
-    return () => clearInterval(id);
+    const id = setInterval(fetchAll, REFRESH_MS);
+    const tick = setInterval(() => {
+      setCountdown((c) => (c <= 1 ? REFRESH_MS / 1000 : c - 1));
+    }, 1000);
+    return () => {
+      clearInterval(id);
+      clearInterval(tick);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
