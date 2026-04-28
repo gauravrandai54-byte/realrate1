@@ -154,6 +154,30 @@ function Index() {
   const [lastUpdate, setLastUpdate] = useState<Date | null>(null);
   const histRef = useRef<Map<string, number[]>>(new Map());
   const yesterdayFiatRef = useRef<Record<string, number> | null>(null);
+  const REFRESH_MS = 3000;
+  const [countdown, setCountdown] = useState(REFRESH_MS / 1000);
+
+  // Merge new rows into prev: keep object identity for unchanged rows so React
+  // skips re-rendering those PriceCards. Only changed rows get a new reference.
+  const mergeRows = (prev: Row[], next: Row[]): Row[] => {
+    const prevMap = new Map(prev.map((r) => [r.id, r]));
+    let mutated = prev.length !== next.length;
+    const out = next.map((n) => {
+      const p = prevMap.get(n.id);
+      if (
+        p &&
+        p.price === n.price &&
+        p.high === n.high &&
+        p.low === n.low &&
+        p.mid === n.mid
+      ) {
+        return p;
+      }
+      mutated = true;
+      return n;
+    });
+    return mutated ? out : prev;
+  };
 
   const updateHistory = (key: string, value: number) => {
     const h = histRef.current.get(key) ?? [];
@@ -241,7 +265,7 @@ function Index() {
           rangeLabel,
         };
       });
-      setFiat(rows);
+      setFiat((prev) => mergeRows(prev, rows));
     }
 
     // CRYPTO — Binance 24hr ticker (real high/low/avg)
@@ -278,7 +302,7 @@ function Index() {
           rangeLabel: "24h",
         } as Row;
       }).filter(Boolean) as Row[];
-      setCrypto(rows);
+      setCrypto((prev) => mergeRows(prev, rows));
     }
 
     // COMMODITIES — Gold-API gives spot only; build session high/low + clearly label
@@ -321,11 +345,12 @@ function Index() {
         rangeLabel: "session",
       });
     }
-    if (cRows.length) setCommodities(cRows);
+    if (cRows.length) setCommodities((prev) => mergeRows(prev, cRows));
 
     if (anyOk) {
       setError(null);
       setLastUpdate(new Date());
+      setCountdown(REFRESH_MS / 1000);
     } else {
       setError("Unable to reach price feeds. Retrying…");
     }
@@ -334,8 +359,14 @@ function Index() {
 
   useEffect(() => {
     fetchAll();
-    const id = setInterval(fetchAll, 10000); // 10s — calmer, kinder to public APIs
-    return () => clearInterval(id);
+    const id = setInterval(fetchAll, REFRESH_MS);
+    const tick = setInterval(() => {
+      setCountdown((c) => (c <= 1 ? REFRESH_MS / 1000 : c - 1));
+    }, 1000);
+    return () => {
+      clearInterval(id);
+      clearInterval(tick);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -370,9 +401,28 @@ function Index() {
               </p>
             </div>
           </div>
-          <div className="text-right text-xs text-muted-foreground">
-            {lastUpdate ? <>Updated {lastUpdate.toLocaleTimeString()}</> : <>Loading…</>}
-            {error && <div className="neon-red mt-1">⚠ {error}</div>}
+          <div className="flex flex-col items-end gap-1.5 text-xs text-muted-foreground">
+            <div className="flex items-center gap-2">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[color:var(--neon-green)] opacity-75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-[color:var(--neon-green)]" />
+              </span>
+              <span>
+                {lastUpdate ? (
+                  <>Updated {lastUpdate.toLocaleTimeString()}</>
+                ) : (
+                  <>Connecting…</>
+                )}
+              </span>
+              <span className="tabular-nums text-foreground/50">· next in {countdown}s</span>
+            </div>
+            <div className="h-0.5 w-32 overflow-hidden rounded-full bg-white/10">
+              <div
+                className="h-full bg-gradient-to-r from-[color:var(--neon-cyan)] to-[color:var(--neon-magenta)] transition-[width] duration-1000 ease-linear"
+                style={{ width: `${(countdown / (REFRESH_MS / 1000)) * 100}%` }}
+              />
+            </div>
+            {error && <div className="neon-red">⚠ {error}</div>}
           </div>
         </header>
 
