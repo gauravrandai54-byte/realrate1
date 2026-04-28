@@ -154,6 +154,30 @@ function Index() {
   const [lastUpdate, setLastUpdate] = useState<Date | null>(null);
   const histRef = useRef<Map<string, number[]>>(new Map());
   const yesterdayFiatRef = useRef<Record<string, number> | null>(null);
+  const REFRESH_MS = 3000;
+  const [countdown, setCountdown] = useState(REFRESH_MS / 1000);
+
+  // Merge new rows into prev: keep object identity for unchanged rows so React
+  // skips re-rendering those PriceCards. Only changed rows get a new reference.
+  const mergeRows = (prev: Row[], next: Row[]): Row[] => {
+    const prevMap = new Map(prev.map((r) => [r.id, r]));
+    let mutated = prev.length !== next.length;
+    const out = next.map((n) => {
+      const p = prevMap.get(n.id);
+      if (
+        p &&
+        p.price === n.price &&
+        p.high === n.high &&
+        p.low === n.low &&
+        p.mid === n.mid
+      ) {
+        return p;
+      }
+      mutated = true;
+      return n;
+    });
+    return mutated ? out : prev;
+  };
 
   const updateHistory = (key: string, value: number) => {
     const h = histRef.current.get(key) ?? [];
