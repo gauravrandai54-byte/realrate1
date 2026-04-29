@@ -371,6 +371,63 @@ function Index() {
   }, []);
 
   const [globalSearch, setGlobalSearch] = useState("");
+  const [showPro, setShowPro] = useState(false);
+  const [isPro, setIsPro] = useState(false);
+  const [alertFor, setAlertFor] = useState<Row | null>(null);
+  const [alerts, setAlerts] = useState<PriceAlert[]>([]);
+
+  // Load Pro + alerts from localStorage
+  useEffect(() => {
+    try {
+      setIsPro(localStorage.getItem("rr_pro") === "1");
+      const raw = localStorage.getItem("rr_alerts");
+      if (raw) setAlerts(JSON.parse(raw));
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  // Persist alerts
+  useEffect(() => {
+    try {
+      localStorage.setItem("rr_alerts", JSON.stringify(alerts));
+    } catch {
+      // ignore
+    }
+  }, [alerts]);
+
+  // Check alerts whenever prices change
+  const allRows = useMemo(() => [...fiat, ...crypto, ...commodities], [fiat, crypto, commodities]);
+  useEffect(() => {
+    if (alerts.length === 0) return;
+    const triggered: string[] = [];
+    for (const a of alerts) {
+      if (a.triggered) continue;
+      const row = allRows.find((r) => r.id === a.rowId);
+      if (!row) continue;
+      const hit =
+        (a.direction === "above" && row.price >= a.target) ||
+        (a.direction === "below" && row.price <= a.target);
+      if (hit) {
+        triggered.push(a.id);
+        if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
+          try {
+            new Notification(`RealRate alert · ${row.symbol}`, {
+              body: `${row.name} is ${a.direction} ${fmt(a.target)} — now ${fmt(row.price)}`,
+            });
+          } catch {
+            // ignore
+          }
+        }
+      }
+    }
+    if (triggered.length) {
+      setAlerts((prev) =>
+        prev.map((a) => (triggered.includes(a.id) ? { ...a, triggered: true } : a)),
+      );
+    }
+  }, [allRows, alerts]);
+
   const currentRows = tab === "fiat" ? fiat : tab === "crypto" ? crypto : commodities;
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
