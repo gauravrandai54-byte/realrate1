@@ -631,7 +631,7 @@ function Index() {
   );
 }
 
-function PriceCard({ row }: { row: Row }) {
+function PriceCard({ row, onAlert }: { row: Row; onAlert?: () => void }) {
   const prevPrice = useRef(row.price);
   const [flash, setFlash] = useState<"up" | "down" | null>(null);
   const [, force] = useState(0);
