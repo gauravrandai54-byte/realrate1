@@ -27,6 +27,17 @@ function sanitize(input: string): string {
 
 type Tab = "fiat" | "crypto" | "commodities";
 
+interface PriceAlert {
+  id: string;
+  rowId: string;
+  symbol: string;
+  name: string;
+  target: number;
+  direction: "above" | "below";
+  createdAt: number;
+  triggered: boolean;
+}
+
 interface Row {
   id: string;
   symbol: string;
