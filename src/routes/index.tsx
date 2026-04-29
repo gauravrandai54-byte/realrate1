@@ -721,15 +721,27 @@ function PriceCard({ row, onAlert }: { row: Row; onAlert?: () => void }) {
         </ul>
       </div>
 
-      <a
-        href={row.buyUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="group/btn inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[color:var(--neon-green)] to-[color:var(--neon-cyan)] px-4 py-2.5 text-sm font-bold text-black transition-all hover:scale-[1.02] hover:shadow-[0_0_24px_oklch(0.85_0.22_145/0.6)]"
-      >
-        ⚡ Buy near low · {fmt(row.low)}
-        <span className="transition-transform group-hover/btn:translate-x-0.5">→</span>
-      </a>
+      <div className="flex gap-2">
+        <a
+          href={row.buyUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="group/btn inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[color:var(--neon-green)] to-[color:var(--neon-cyan)] px-4 py-2.5 text-sm font-bold text-black transition-all hover:scale-[1.02] hover:shadow-[0_0_24px_oklch(0.85_0.22_145/0.6)]"
+        >
+          ⚡ Buy · {fmt(row.low)}
+          <span className="transition-transform group-hover/btn:translate-x-0.5">→</span>
+        </a>
+        {onAlert && (
+          <button
+            onClick={onAlert}
+            aria-label="Set price alert"
+            title="Set price alert (Pro)"
+            className="rounded-full border border-[color:var(--neon-yellow)]/40 bg-black/30 px-3 py-2.5 text-sm transition hover:border-[color:var(--neon-yellow)] hover:bg-[color:var(--neon-yellow)]/10"
+          >
+            🔔
+          </button>
+        )}
+      </div>
 
       <div className="flex items-center justify-between text-[10px] text-muted-foreground">
         <span className="truncate">Source: {row.source}</span>
