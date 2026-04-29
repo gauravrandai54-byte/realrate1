@@ -561,7 +561,7 @@ function Index() {
                   <span className="absolute right-3 top-3 z-10 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-foreground/70 backdrop-blur">
                     {category}
                   </span>
-                  <PriceCard row={row} />
+                  <PriceCard row={row} onAlert={() => setAlertFor(row)} />
                 </div>
               ))}
             </div>
