@@ -441,6 +441,57 @@ function Index() {
           </div>
         </header>
 
+        {/* Global search across ALL currencies */}
+        <div className="glass-card mb-4 p-3 sm:p-4">
+          <label className="flex items-center gap-3 rounded-full border border-white/10 bg-black/40 px-4 py-2.5 focus-within:border-[color:var(--neon-cyan)] focus-within:ring-2 focus-within:ring-[color:var(--neon-cyan)]/30">
+            <span className="text-lg" aria-hidden>🔎</span>
+            <input
+              value={globalSearch}
+              onChange={(e) => setGlobalSearch(sanitize(e.target.value))}
+              placeholder="Search ALL currencies — fiat, crypto, commodities…"
+              maxLength={64}
+              autoComplete="off"
+              spellCheck={false}
+              className="w-full bg-transparent text-sm outline-none placeholder:text-foreground/40"
+            />
+            {globalSearch && (
+              <button
+                onClick={() => setGlobalSearch("")}
+                className="rounded-full px-2 text-xs text-foreground/60 hover:text-foreground"
+                aria-label="Clear search"
+              >
+                ✕
+              </button>
+            )}
+          </label>
+          {globalSearch && (
+            <p className="mt-2 px-2 text-xs text-muted-foreground">
+              {globalResults.length} result{globalResults.length === 1 ? "" : "s"} across all categories
+            </p>
+          )}
+        </div>
+
+        {globalSearch ? (
+          globalResults.length === 0 ? (
+            <div className="glass-card p-10 text-center text-muted-foreground">
+              No currencies found for "{globalSearch}".
+            </div>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {globalResults.map(({ row, category }) => (
+                <div key={`${category}:${row.id}`} className="relative">
+                  <span className="absolute right-3 top-3 z-10 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-foreground/70 backdrop-blur">
+                    {category}
+                  </span>
+                  <PriceCard row={row} />
+                </div>
+              ))}
+            </div>
+          )
+        ) : (
+        <></>
+        )}
+
         <div className="glass-card mb-6 flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:gap-4 sm:p-4">
           <div className="flex w-full gap-2 overflow-x-auto sm:w-auto">
             {(["fiat", "crypto", "commodities"] as Tab[]).map((t) => (
