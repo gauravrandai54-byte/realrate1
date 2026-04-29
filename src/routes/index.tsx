@@ -370,6 +370,7 @@ function Index() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const [globalSearch, setGlobalSearch] = useState("");
   const currentRows = tab === "fiat" ? fiat : tab === "crypto" ? crypto : commodities;
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -378,6 +379,20 @@ function Index() {
       (r) => r.symbol.toLowerCase().includes(q) || r.name.toLowerCase().includes(q),
     );
   }, [currentRows, search]);
+
+  const globalResults = useMemo(() => {
+    const q = globalSearch.trim().toLowerCase();
+    if (!q) return [] as { row: Row; category: Tab }[];
+    const all: { row: Row; category: Tab }[] = [
+      ...fiat.map((r) => ({ row: r, category: "fiat" as Tab })),
+      ...crypto.map((r) => ({ row: r, category: "crypto" as Tab })),
+      ...commodities.map((r) => ({ row: r, category: "commodities" as Tab })),
+    ];
+    return all.filter(
+      ({ row }) =>
+        row.symbol.toLowerCase().includes(q) || row.name.toLowerCase().includes(q),
+    );
+  }, [globalSearch, fiat, crypto, commodities]);
 
   return (
     <main className="min-h-screen px-4 py-6 sm:px-6 sm:py-10">
