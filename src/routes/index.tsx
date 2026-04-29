@@ -627,6 +627,61 @@ function Index() {
           </p>
         </footer>
       </div>
+
+      {showPro && (
+        <ProModal
+          isPro={isPro}
+          onClose={() => setShowPro(false)}
+          onUnlock={() => {
+            try {
+              localStorage.setItem("rr_pro", "1");
+            } catch {
+              // ignore
+            }
+            setIsPro(true);
+            setShowPro(false);
+          }}
+          onCancel={() => {
+            try {
+              localStorage.removeItem("rr_pro");
+            } catch {
+              // ignore
+            }
+            setIsPro(false);
+          }}
+          alerts={alerts}
+          onRemoveAlert={(id) => setAlerts((prev) => prev.filter((a) => a.id !== id))}
+        />
+      )}
+
+      {alertFor && (
+        <AlertModal
+          row={alertFor}
+          isPro={isPro}
+          onClose={() => setAlertFor(null)}
+          onUpgrade={() => {
+            setAlertFor(null);
+            setShowPro(true);
+          }}
+          onCreate={(target, direction) => {
+            const a: PriceAlert = {
+              id: crypto.randomUUID(),
+              rowId: alertFor.id,
+              symbol: alertFor.symbol,
+              name: alertFor.name,
+              target,
+              direction,
+              createdAt: Date.now(),
+              triggered: false,
+            };
+            setAlerts((prev) => [...prev, a]);
+            if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "default") {
+              Notification.requestPermission().catch(() => {});
+            }
+            setAlertFor(null);
+          }}
+        />
+      )}
     </main>
   );
 }
