@@ -486,6 +486,16 @@ function Index() {
           </div>
           <div className="flex flex-col items-end gap-1.5 text-xs text-muted-foreground">
             <div className="flex items-center gap-2">
+              <button
+                onClick={() => setShowPro(true)}
+                className={`rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider transition ${
+                  isPro
+                    ? "bg-gradient-to-r from-[color:var(--neon-yellow)] to-[color:var(--neon-magenta)] text-black shadow-[0_0_18px_oklch(0.85_0.18_60/0.5)]"
+                    : "border border-[color:var(--neon-yellow)]/60 text-[color:var(--neon-yellow)] hover:bg-[color:var(--neon-yellow)]/10"
+                }`}
+              >
+                {isPro ? "★ Pro" : "Get Pro"}
+              </button>
               <span className="relative flex h-2 w-2">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[color:var(--neon-green)] opacity-75" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-[color:var(--neon-green)]" />
