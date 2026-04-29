@@ -489,9 +489,7 @@ function Index() {
             </div>
           )
         ) : (
-        <></>
-        )}
-
+        <>
         <div className="glass-card mb-6 flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:gap-4 sm:p-4">
           <div className="flex w-full gap-2 overflow-x-auto sm:w-auto">
             {(["fiat", "crypto", "commodities"] as Tab[]).map((t) => (
@@ -535,6 +533,8 @@ function Index() {
               <PriceCard key={row.id} row={row} />
             ))}
           </div>
+        )}
+        </>
         )}
 
         <footer className="mt-10 space-y-2 text-center text-xs text-muted-foreground">
