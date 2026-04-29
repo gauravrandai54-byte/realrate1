@@ -608,7 +608,7 @@ function Index() {
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {filtered.map((row) => (
-              <PriceCard key={row.id} row={row} />
+              <PriceCard key={row.id} row={row} onAlert={() => setAlertFor(row)} />
             ))}
           </div>
         )}
