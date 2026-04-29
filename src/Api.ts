@@ -19,7 +19,7 @@ export const getItems = createServerFn({ method: 'GET' }).handler(async () => {
 })
 
 export const addItem = createServerFn({ method: 'POST' })
-  .validator(z.object({
+  .inputValidator(z.object({
     name: z.string().min(1),
     url: z.string().url(),
     currentPrice: z.number().positive(),
@@ -43,7 +43,7 @@ export const addItem = createServerFn({ method: 'POST' })
   })
 
 export const updatePrice = createServerFn({ method: 'POST' })
-  .validator(z.object({ id: z.string(), newPrice: z.number().positive() }))
+  .inputValidator(z.object({ id: z.string(), newPrice: z.number().positive() }))
   .handler(async ({ data }) => {
     const item = store.get(data.id)
     if (!item) throw new Error('Item not found')
@@ -56,7 +56,7 @@ export const updatePrice = createServerFn({ method: 'POST' })
   })
 
 export const deleteItem = createServerFn({ method: 'POST' })
-  .validator(z.object({ id: z.string() }))
+  .inputValidator(z.object({ id: z.string() }))
   .handler(async ({ data }) => {
     store.delete(data.id)
     return { success: true }
