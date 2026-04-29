@@ -665,7 +665,7 @@ function Index() {
           }}
           onCreate={(target, direction) => {
             const a: PriceAlert = {
-              id: crypto.randomUUID(),
+              id: globalThis.crypto.randomUUID(),
               rowId: alertFor.id,
               symbol: alertFor.symbol,
               name: alertFor.name,
